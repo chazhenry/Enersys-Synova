@@ -1,0 +1,24 @@
+[Unit]
+Description=Synova Digital Twin (FastAPI + Modbus TCP)
+After=network.target
+
+[Service]
+User=synova
+Group=synova
+WorkingDirectory=/opt/synova/current/backend
+Environment=SYNOVA_DB=/var/lib/synova/synova.db
+Environment=SYNOVA_CONFIG=/var/lib/synova/app_config.json
+Environment=SYNOVA_MODBUS_PORT=5020
+Environment=SYNOVA_CORS_ORIGINS=https://hypercard.ai,https://www.hypercard.ai,https://hvac-tools.hypercardai.com
+EnvironmentFile=-/etc/synova.env
+ExecStart=/opt/synova/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8033
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/synova
+
+[Install]
+WantedBy=multi-user.target

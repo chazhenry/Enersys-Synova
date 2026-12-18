@@ -1,0 +1,31 @@
+/* Physical cabinet surfaces retain their real-world dark appearance in both UI themes. */
+.cabinet-lcd{width:260px;height:490px;padding:10px 14px 12px;border:3px solid #4fbf7a;border-radius:15px;background:#060b0e;color:#edf1ef;justify-content:flex-start;box-shadow:none}
+.cabinet-lcd header{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:6px;letter-spacing:.4px;color:#b2c2b7}
+.cabinet-lcd>strong{margin-top:24px;font-size:25px;font-style:italic;letter-spacing:2px;line-height:1.1}
+.cabinet-lcd>strong small{display:block;font-size:7px;color:#d84545;letter-spacing:6px;text-align:right;margin-top:3px}
+.cabinet-lcd>.lcd-current-ring{border:11px solid #ee9a34;border-radius:50%;width:190px;height:190px;margin:32px auto 23px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 12px #d78a2940,0 0 9px #d78a2930}
+.cabinet-lcd .lcd-current-ring b{font-size:41px;font-weight:650;white-space:nowrap;color:#edf1ef}
+.cabinet-lcd .lcd-current-ring b small{font-size:22px}
+.cabinet-lcd>.lcd-details{width:100%;height:auto;min-height:25px;display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:0;margin:0;padding:0 9px}
+.cabinet-lcd .lcd-details>span{font-size:17px;font-weight:600;white-space:nowrap;letter-spacing:0;color:#e3e9e5}
+.cabinet-lcd>p{font-size:10px;color:#a9b8ad;letter-spacing:.4px;margin-top:13px;text-align:center}
+.cabinet-lcd>footer{display:flex;justify-content:space-around;align-items:center;width:100%;border-top:1px solid #253129;margin-top:auto;padding-top:10px;font-size:18px;color:#c1cec5}
+.cabinet-lcd>footer>span:nth-child(2){display:grid;place-items:center;border-radius:50%;width:29px;height:29px;background:#ed9d39;color:#111b15;font-size:19px}
+.cabinet-brand{font-size:46px;font-weight:650;font-style:italic;letter-spacing:1.5px;line-height:.95;color:#e4dedf;white-space:nowrap}
+.cabinet-brand small{font-size:17px;letter-spacing:12px;margin-top:7px;margin-right:-8px;color:#c6333b}
+.hmi.hmi-embedded{width:260px;min-height:490px;padding:15px;display:flex;flex-direction:column;justify-content:space-between;border-width:2px;border-radius:13px;background:#081117}
+.hmi-embedded .hmi-main{gap:14px;justify-content:space-between}
+.hmi-embedded .soc-ring{height:110px;width:110px}
+.hmi-embedded .soc-ring strong{font-size:32px}
+.hmi-embedded .soc-ring span{font-size:6px}
+.hmi-embedded .hmi-readings strong{font-size:19px}
+.hmi-embedded .hmi-readings span{font-size:8px}
+.hmi-embedded .hmi-head>strong{font-size:16px}
+.hmi-embedded .status-text{font-size:8px}
+.hmi-embedded .hmi-energy{gap:10px;padding-top:14px}
+.hmi-embedded .hmi-energy>span{font-size:10px}
+.hmi-embedded .hmi-energy strong{font-size:17px}
+.hmi-embedded .hmi-modules span{font-size:9px}
+.hmi-embedded .hmi-modules i{font-size:6px}
+.hmi-embedded .hmi-warning{font-size:9px}
+.hmi-embedded .hmi-controls{padding-top:12px}

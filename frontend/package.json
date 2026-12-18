@@ -1,0 +1,6 @@
+{
+  "name": "synova-digital-twin", "private": true, "version": "0.1.0", "type": "module",
+  "scripts": {"dev": "vite --host 127.0.0.1", "build": "tsc --noEmit && vite build", "typecheck": "tsc --noEmit", "preview": "vite preview"},
+  "dependencies": {"@react-three/drei": "^10.7.9", "@react-three/fiber": "^9.8.2", "react": "^19.3.1", "react-dom": "^19.3.1", "react-markdown": "^10.1.0", "remark-gfm": "^4.0.1", "three": "^0.187.0", "zustand": "^5.1.0", "tailwindcss": "^4.1.0", "@tailwindcss/vite": "^4.1.0"},
+  "devDependencies": {"@types/react": "^19.3.0", "@types/react-dom": "^19.3.0", "@types/three": "^0.187.0", "@vitejs/plugin-react": "^4.7.0", "typescript": "^5.9.3", "vite": "^6.4.6"}
+}
