@@ -19,7 +19,7 @@ from store import SessionStore
 
 llm.ENV_FILE = Path(__file__).parent / '.env'
 llm.load_env_file(llm.ENV_FILE)
-VERSION = '26.12.18d'
+VERSION = '26.12.18h'
 
 
 def create_app(db_path=None, modbus_port=None):

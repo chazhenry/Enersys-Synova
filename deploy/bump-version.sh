@@ -2,8 +2,11 @@
 # HVAC release convention, using the user's America/New_York date.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DATE="$(TZ=America/New_York date +%y.%m.%d)"
-if [[ -x backend/.venv/Scripts/python.exe ]]; then PY=backend/.venv/Scripts/python.exe; else PY=backend/.venv/bin/python; fi
+# Git Bash can silently use GMT for IANA zone names. Use Eastern DST rules.
+DATE="$(TZ='EST5EDT,M3.2.0/2,M11.1.0/2' date +%y.%m.%d)"
+if [[ -x backend/.venv/Scripts/python.exe ]]; then PY=backend/.venv/Scripts/python.exe
+elif [[ -x backend/.venv/bin/python ]]; then PY=backend/.venv/bin/python
+else PY=python; fi
 "$PY" - "$DATE" <<'PY'
 from pathlib import Path
 import re,sys

@@ -27,12 +27,12 @@ class Setup(BaseModel):
 
 class Command(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
-    action: Literal['start', 'stop', 'reset', 'configure', 'fault', 'module', 'limits', 'speed', 'acknowledge']
+    action: Literal['start', 'stop', 'reset', 'configure', 'fault', 'module', 'insert', 'limits', 'speed', 'acknowledge']
     setup: Setup | None = None
     fault: Literal['anti_arc', 'reverse_polarity', 'overtemp', 'module_1', 'module_2', 'module_3'] | None = None
     enabled: bool = True
     module_id: int | None = Field(default=None, ge=1, le=3)
-    status: Literal['ONLINE', 'OFFLINE'] | None = None
+    status: Literal['ONLINE', 'OFFLINE', 'REMOVED'] | None = None
     grid_power_limit_kw: float | None = Field(default=None, ge=0, le=100)
     facility_load_kw: float | None = Field(default=None, ge=0, le=100)
     plc_power_limit_w: int | None = Field(default=None, ge=0, le=65535)
@@ -42,7 +42,7 @@ class Command(BaseModel):
 @dataclass
 class PowerModule:
     id: int
-    status: str = 'ONLINE'
+    status: Literal['ONLINE', 'OFFLINE', 'FAULT', 'REMOVED'] = 'ONLINE'
     temp_c: float = 25
     output_kw: float = 0
     fan_rpm: float = 0
@@ -70,6 +70,7 @@ class Simulator:
         self.facility_load_kw = 0.0
         self.plc_power_limit_w: int | None = None
         self.tick_count = 0
+        self.session_id = 0
         self.events: list[dict] = []
         self.reset()
 
@@ -79,6 +80,7 @@ class Simulator:
         self.events = self.events[-80:]
 
     def reset(self):
+        self.session_id += 1
         self.tick_count = 0
         self.event_id = 0
         self.events = []
@@ -123,6 +125,8 @@ class Simulator:
 
     def recalculate(self):
         self.battery_values()
+        self.effective_ac_limit_kw = min(max(0, self.grid_power_limit_kw - self.facility_load_kw),
+                                         self.plc_power_limit_w/1000 if self.plc_power_limit_w is not None else 100)
         self.dc_voltage = self.dc_current = self.dc_kw = self.ac_kw = self.heat_w = self.efficiency_pct = 0.0
         if self.critical:
             self.charging = False
@@ -142,8 +146,6 @@ class Simulator:
             voltage_cap = self.setup.voltage * 1.30 if self.stage == 'FINISH_CC' else self.cv_voltage
             current = min(current, max(0, (voltage_cap-self.v_oc) / self.r_int))
             max_power = len(self.active) * self.setup.module_kw
-            self.effective_ac_limit_kw = min(max(0, self.grid_power_limit_kw - self.facility_load_kw),
-                                               self.plc_power_limit_w/1000 if self.plc_power_limit_w is not None else 100)
 
             def conversion(amps):
                 volts = min(voltage_cap, self.v_oc + amps * self.r_int)
@@ -169,6 +171,8 @@ class Simulator:
         active_count = len(self.active)
         for m in self.modules:
             m.output_kw = self.dc_kw / active_count if m.status == 'ONLINE' and active_count else 0
+            m.fan_rpm = (min(4800, max(700, 700 + (m.temp_c-self.setup.ambient_c)*120 + m.output_kw*220))
+                         if m.status == 'ONLINE' else 0)
 
     def tick(self, dt: float = .1):
         if not math.isfinite(dt) or dt <= 0 or dt > 1:
@@ -188,8 +192,9 @@ class Simulator:
                 self.complete = True
                 self.log('Charge complete. DC output disabled.', 'success')
         for m in self.modules:
+            if m.status == 'REMOVED':
+                continue
             module_heat = self.heat_w / max(1, len(self.active)) if m.status == 'ONLINE' else 0
-            m.fan_rpm = min(4800, max(700, 700 + (m.temp_c-self.setup.ambient_c)*120 + m.output_kw*220)) if m.status != 'OFFLINE' else 0
             thermal_resistance = .16 / (1 + m.fan_rpm/2400)
             target = self.setup.ambient_c + module_heat * thermal_resistance
             m.temp_c = target + (m.temp_c-target) * math.exp(-dt/90)
@@ -197,6 +202,37 @@ class Simulator:
                 self.faults['overtemp'] = True
                 self.log('Overtemperature trip. Allow modules to cool below 70 °C before clearing.', 'danger')
         self.recalculate()
+
+    def service_module(self, cmd: Command):
+        if cmd.module_id is None or cmd.module_id > len(self.modules):
+            raise ValueError('Select a configured module bay.')
+        module = self.modules[cmd.module_id-1]
+        if cmd.action == 'insert':
+            if module.status != 'REMOVED':
+                raise ValueError('This bay is already occupied.')
+            if cmd.status is not None:
+                raise ValueError('Insert the module first, then start it separately.')
+            module.status = 'OFFLINE'
+            self.log(f'Module {module.id} inserted. Start it to enable output.')
+            return
+        if cmd.status is None:
+            raise ValueError('Select ONLINE, OFFLINE or REMOVED.')
+        if cmd.status == module.status:
+            return
+        if module.status == 'REMOVED':
+            raise ValueError('Insert a module into this empty bay first.')
+        if cmd.status == 'REMOVED':
+            if module.status == 'ONLINE':
+                raise ValueError('Stop the module before removing it.')
+            module.temp_c = self.setup.ambient_c
+            self.log(f'Module {module.id} removed. Bay {module.id} is empty.')
+        elif module.status == 'FAULT':
+            raise ValueError('Clear the module fault or remove the failed module.')
+        elif cmd.status == 'OFFLINE':
+            self.log(f'Module {module.id} stopped. It remains installed.')
+        else:
+            self.log(f'Module {module.id} started.', 'success')
+        module.status = cmd.status
 
     def command(self, cmd: Command):
         action = cmd.action
@@ -239,8 +275,12 @@ class Simulator:
                 raise ValueError('Select a fault.')
             if cmd.fault.startswith('module_'):
                 index = int(cmd.fault[-1])-1
-                if index >= len(self.modules):
+                if index >= len(self.modules) or self.modules[index].status == 'REMOVED':
                     raise ValueError('That module is not installed.')
+                if self.modules[index].status == 'OFFLINE':
+                    raise ValueError('Start the stopped module before injecting a fault.')
+                if (self.modules[index].status == 'FAULT') == cmd.enabled:
+                    return self.snapshot()
                 self.modules[index].status = 'FAULT' if cmd.enabled else 'ONLINE'
                 self.log(f'Module {index+1} {"fault: redundancy current clamp active" if cmd.enabled else "restored"}.', 'warning' if cmd.enabled else 'success')
             else:
@@ -248,11 +288,8 @@ class Simulator:
                     raise ValueError('Modules must cool below 70 °C before clearing overtemperature.')
                 self.faults[cmd.fault] = cmd.enabled
                 self.log(f'{cmd.fault.replace("_", " ").title()} {"trip" if cmd.enabled else "cleared"}.', 'danger' if cmd.enabled else 'success')
-        elif action == 'module':
-            if cmd.module_id is None or cmd.status is None or cmd.module_id > len(self.modules):
-                raise ValueError('Select an installed module and ONLINE/OFFLINE status.')
-            self.modules[cmd.module_id-1].status = cmd.status
-            self.log(f'Module {cmd.module_id} hot-swapped {cmd.status.lower()}.', 'warning' if cmd.status == 'OFFLINE' else 'success')
+        elif action in ('module', 'insert'):
+            self.service_module(cmd)
         elif action == 'acknowledge':
             for entry in self.events:
                 entry['acknowledged'] = True
@@ -267,9 +304,11 @@ class Simulator:
         regs = [state, voltage, amps, round(self.ac_kw*1000), round(self.soc), self.fault_mask, 0, 0, 0,
                 self.plc_power_limit_w if self.plc_power_limit_w is not None else 65535]
         can = [state, self.fault_mask, voltage & 255, voltage >> 8, amps & 255, amps >> 8, round(self.soc), self.tick_count & 255]
-        return {'tick': self.tick_count, 'sim_time': round(self.tick_count*self.DT, 3), 'dt': self.DT,
+        return {'session_id': self.session_id, 'tick': self.tick_count, 'sim_time': round(self.tick_count*self.DT, 3), 'dt': self.DT,
                 'multiplier': self.multiplier, 'setup': self.setup.model_dump(), 'modules': [asdict(m) for m in self.modules],
                 'charging': self.charging, 'complete': self.complete, 'stage': self.stage, 'system_state': state, 'led': led,
+                'critical': self.critical, 'cv_voltage': self.cv_voltage, 'effective_ac_limit_kw': self.effective_ac_limit_kw,
+                'event_id': self.event_id,
                 'soc': self.soc, 'v_oc': self.v_oc, 'r_int': self.r_int, 'dc_voltage': self.dc_voltage, 'dc_current': self.dc_current,
                 'dc_kw': self.dc_kw, 'ac_kw': self.ac_kw, 'kwh': self.kwh, 'ac_kwh': self.ac_kwh, 'heat_w': self.heat_w,
                 'btu_hr': self.heat_w*3.412, 'efficiency_pct': self.efficiency_pct, 'charge_seconds': self.charge_seconds,

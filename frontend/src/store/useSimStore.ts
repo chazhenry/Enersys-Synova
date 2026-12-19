@@ -11,9 +11,16 @@ interface State {
 }
 export const useSimStore=create<State>((set,get)=>({
   telemetry:null, connected:false,error:null,samples:[],frames:[],panelOpen:false,labels:false,hmiDocked:true,selectedModule:null,cameraKey:0,
-  setView:v=>set(v),
+  setView:v=>set(v.panelOpen===false?{...v,selectedModule:null}:v),
   ingest:t=>{
-    const last=get().samples.at(-1);const reset=last && t.sim_time<last.t;
+    // An HTTP action response and a WebSocket sample can arrive out of order.
+    // Only a new session should close the cover or erase the chart history.
+    const prev=get().telemetry;
+    const reset=prev && (t.session_id!==prev.session_id || (!get().connected && t.tick<prev.tick));
+    if(prev && get().connected && (t.session_id<prev.session_id ||
+      (t.session_id===prev.session_id && (t.tick<prev.tick ||
+        (t.tick===prev.tick && (t.events.at(-1)?.id??0)<(prev.events.at(-1)?.id??0))))))return;
+    const last=get().samples.at(-1);
     const sample={t:t.sim_time,voltage:t.dc_voltage,current:t.dc_current,efficiency:t.efficiency_pct,heat:t.btu_hr};
     set({telemetry:t,...(reset?{panelOpen:false,selectedModule:null}:{}),samples:reset?[sample]:last?.t===t.sim_time?get().samples:[...get().samples,sample].slice(-240),
       frames:reset?t.can_frames:[...get().frames,...t.can_frames].slice(-60)});

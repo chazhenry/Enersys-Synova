@@ -7,7 +7,7 @@ UI_PORT="${SYNOVA_UI_PORT:-5174}"
 if [[ ! -d backend/.venv ]]; then python -m venv backend/.venv; fi
 if [[ -x backend/.venv/Scripts/python.exe ]]; then PY="$PWD/backend/.venv/Scripts/python.exe"
 else PY="$PWD/backend/.venv/bin/python"; fi
-if ! "$PY" -c 'import fastapi,pymodbus,uvicorn' >/dev/null 2>&1; then
+if ! "$PY" -c 'import fastapi,pymodbus,uvicorn,httpx,httpx2' >/dev/null 2>&1; then
   "$PY" -m pip install -r backend/requirements.txt
 fi
 [[ -d frontend/node_modules ]] || (cd frontend; npm ci)

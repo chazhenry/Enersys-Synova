@@ -59,6 +59,26 @@ def test_assistant_changes_setup_and_validates_actions(monkeypatch):
     assert len(result['actions']) == 4 and len(result['errors']) == 1
 
 
+def test_assistant_services_module_without_stopping_charge(monkeypatch):
+    sim = Simulator()
+    steps = [
+        ('Start charging', {'action':'start'}, 'ONLINE'),
+        ('Stop module 2', {'action':'module','module_id':2,'status':'OFFLINE'}, 'OFFLINE'),
+        ('Remove module 2', {'action':'module','module_id':2,'status':'REMOVED'}, 'REMOVED'),
+        ('Insert module 2', {'action':'insert','module_id':2}, 'OFFLINE'),
+        ('Start module 2', {'action':'module','module_id':2,'status':'ONLINE'}, 'ONLINE'),
+    ]
+    async def complete(messages, model):
+        assert 'REMOVED' in messages[0]['content']
+        assert messages[-1]['content'] == prompt
+        return json.dumps({'actions':[action]}), 'test'
+    monkeypatch.setattr(llm, 'complete', complete)
+    for prompt, action, expected in steps:
+        result = asyncio.run(chat.answer(chat.ChatRequest(message=prompt),sim,None))
+        assert result['actions'] == [action] and not result['errors']
+        assert sim.modules[1].status == expected and sim.charging
+
+
 def test_plain_assistant_response_does_not_execute(monkeypatch):
     async def complete(messages, model):
         return 'Here is an explanation.', 'test'

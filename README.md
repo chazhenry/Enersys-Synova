@@ -70,7 +70,12 @@ can also register. Deploy imports existing server HVAC accounts idempotently.
 2. Start charging using the session bar or the virtual touchscreen. Choose
    1×, 10× or 60× simulation speed. All modes run the same 0.1-second substeps;
    telemetry publishes at 10 Hz in wall time.
-3. Open the service panel, orbit/zoom, inspect a module, or hot-swap it offline.
+3. Expand **Power bank** or open the service panel and click a module.
+   **Stop** leaves the module installed with output and fan off (`OFFLINE`).
+   **Remove** slides a stopped or faulted module out, leaving an empty bay
+   (`REMOVED`). **Insert** seats a stopped replacement. **Start** brings it online.
+   You can also ask the assistant to perform these steps for a numbered module.
+   Hot swapping is a simulation feature, not a service procedure for energized hardware.
    Fans animate from the reported RPM. The HMI can dock over the scene or render
    on the cabinet display. Start, stop, profile selection and alarm acknowledgement
    work in both modes.
@@ -84,6 +89,17 @@ can also register. Deploy imports existing server HVAC accounts idempotently.
    below 70 °C before clearing a thermal trip.
 6. Set a facility AC budget and add other facility load to observe Sync peak
    shaving. The charger receives the remaining budget, also bounded by a PLC limit.
+7. Open **Inspection tools → Properties** to explore the live JSON tree.
+   Expand individual objects or arrays, search keys, values and descriptions,
+   or click **Key** or **Value** to sort within each parent. Array indices
+   stay fixed, so `modules[1]` is module 2 and `registers[0]` is register 40001.
+   **Freeze values** holds one tick while charging continues. **Export to JSON**
+   downloads the full live or frozen snapshot, including hidden branches.
+
+The three simulated bays follow the 480 V Sync configurations in Exhibit A
+of the EnerSys promotion terms in `docs/`. The 5, 10 and 15 kW entries use
+the same `3B` designation. The bay layout and cabinet dimensions are visual
+approximations based on the reference images, not a measured service drawing.
 
 Li-Ion and TPPL use CC bulk then CV absorption. Flooded Lead-Acid uses bulk CC,
 gassing CV, and finish CC (IUIa). OCV, resistance, coulombic acceptance, and module
@@ -189,6 +205,13 @@ logout revocation, and validated chat actions. Browser review also covers the
 three-column layout and real configured-provider setup changes. Actual frame
 rate depends on the GPU and browser; the scene uses instanced grille geometry,
 bounded pixel density, and GPU fan animation to keep rendering light.
+
+## Commit and push
+
+From Git Bash at the project root, run `./gpush.sh "Your commit message"`.
+This stages all changes, checks for secrets, commits, and pushes the current
+branch to origin. Frontend or backend changes bump the shared version once
+unless it has already been updated. Documentation-only changes keep the version.
 
 ## Deployment
 

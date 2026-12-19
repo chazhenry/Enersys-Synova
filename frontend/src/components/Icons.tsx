@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react';
 const paths:Record<string,string>={
+  eject:'M4 15 12 5l8 10z M4 19h16', insert:'M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4',
   bolt:'m13 2-8 12h6l-1 8 9-12h-6z', tools:'m14 6 4-4 4 4-4 4-3-1-9 12-4-4 12-9z',
   battery:'M3 7h17v12H3z M20 11h2v4h-2 M7 13h4 M9 11v4 M14 13h3',
   chip:'M6 6h12v12H6z M9 9h6v6H9z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4',

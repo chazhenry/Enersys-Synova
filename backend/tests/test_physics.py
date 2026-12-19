@@ -22,6 +22,59 @@ def test_single_module_fault_is_graceful_and_immediate():
     assert sim.charging and sim.max_dc_current == 300
 
 
+def test_stop_remove_insert_start_keeps_charge_session():
+    sim = Simulator()
+    command(sim, 'start')
+    sim.tick()
+    energy = sim.kwh
+    with pytest.raises(ValueError, match='Stop'):
+        command(sim, 'module', module_id=2, status='REMOVED')
+    stopped = command(sim, 'module', module_id=2, status='OFFLINE')
+    assert stopped['modules'][1]['status'] == 'OFFLINE'
+    assert stopped['modules'][1]['fan_rpm'] == stopped['modules'][1]['output_kw'] == 0
+    assert stopped['available_kw'] == 10 and stopped['max_dc_current'] == 200
+    with pytest.raises(ValueError):
+        command(sim, 'insert', module_id=2)
+    removed = command(sim, 'module', module_id=2, status='REMOVED')
+    assert removed['modules'][1]['status'] == 'REMOVED'
+    assert removed['registers'][0] == 2 and removed['fault_mask'] == 0
+    assert removed['led'] == 'amber' and removed['charging']
+    sim.tick()
+    assert sim.kwh > energy and sim.modules[1].fan_rpm == 0
+    assert sim.modules[0].output_kw == sim.modules[2].output_kw > 0
+    for status in ('ONLINE','OFFLINE'):
+        with pytest.raises(ValueError, match='Insert'):
+            command(sim, 'module', module_id=2, status=status)
+    for enabled in (True, False):
+        with pytest.raises(ValueError, match='installed'):
+            command(sim, 'fault', fault='module_2', enabled=enabled)
+    inserted = command(sim, 'insert', module_id=2)
+    assert inserted['modules'][1]['status'] == 'OFFLINE'
+    assert inserted['available_kw'] == 10 and inserted['charging']
+    with pytest.raises(ValueError):
+        command(sim, 'fault', fault='module_2', enabled=False)
+    restored = command(sim, 'module', module_id=2, status='ONLINE')
+    assert restored['max_dc_current'] == 300 and restored['available_kw'] == 15
+    assert restored['registers'][0] == 1 and restored['modules'][1]['fan_rpm'] > 0
+
+
+def test_faulted_module_replacement_and_last_module_loss():
+    sim = Simulator(Setup(module_count=1))
+    command(sim, 'start')
+    command(sim, 'fault', fault='module_1')
+    assert sim.fault_mask == 4 and not sim.charging
+    with pytest.raises(ValueError, match='fault'):
+        command(sim, 'module', module_id=1, status='ONLINE')
+    empty = command(sim, 'module', module_id=1, status='REMOVED')
+    assert empty['fault_mask'] == 0 and empty['system_state'] == 3
+    with pytest.raises(ValueError):
+        command(sim, 'insert', module_id=2)
+    command(sim, 'insert', module_id=1)
+    command(sim, 'module', module_id=1, status='ONLINE')
+    assert not sim.charging and sim.dc_current == 0
+    assert command(sim, 'start')['charging']
+
+
 def test_hot_swap_and_total_module_loss():
     sim = Simulator(Setup(voltage=24))
     command(sim, 'start')

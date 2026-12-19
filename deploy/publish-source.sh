@@ -3,12 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MESSAGE="${1:?Supply a commit message as the first argument}"
-[[ "$(git branch --show-current)" == main ]] || { echo 'Expected main branch'; exit 1; }
+BRANCH="${2:-main}"
+[[ "$(git branch --show-current)" == "$BRANCH" ]] || { echo "Expected $BRANCH branch"; exit 1; }
 [[ "$(git remote get-url origin)" == https://github.com/chazhenry/Enersys-Synova.git ]] || { echo 'Unexpected origin'; exit 1; }
 [[ -n "$(git config --get user.name || true)" ]] || git config user.name 'Chaz Henry'
 [[ -n "$(git config --get user.email || true)" ]] || { echo 'Configure your Git author email first'; exit 1; }
 git add -A
-if [[ -x backend/.venv/Scripts/python.exe ]]; then PY=backend/.venv/Scripts/python.exe; else PY=backend/.venv/bin/python; fi
+if [[ -x backend/.venv/Scripts/python.exe ]]; then PY=backend/.venv/Scripts/python.exe
+elif [[ -x backend/.venv/bin/python ]]; then PY=backend/.venv/bin/python
+else PY=python; fi
 "$PY" - <<'PY'
 import pathlib,re,subprocess
 files=subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().split('\0')
@@ -25,4 +28,5 @@ print('Staged source checked: no private environment files, keys, databases or r
 PY
 git diff --cached --check
 if ! git diff --cached --quiet; then git commit -m "$MESSAGE"; fi
-git push -u origin main
+echo "Pushing to origin $BRANCH..."
+git push -u origin "$BRANCH"
